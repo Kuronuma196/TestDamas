@@ -50,61 +50,69 @@ function Game() {
     }
   }, [gameState.currentPlayer, gameState.pieces, gameState.gameOver, gameState.difficulty])
 
-  const handleSquareClick = (pos: Position) => {
-    if (gameState.currentPlayer !== 'player' || gameState.gameOver) return
+  const handleSquareClick = async (pos: Position) => {
+  if (gameState.currentPlayer !== 'player' || gameState.gameOver) return
 
-    const clickedPiece = getPieceAt(gameState.pieces, pos)
+  const clickedPiece = getPieceAt(gameState.pieces, pos)
 
-    // Selecionar peça do jogador
-    if (clickedPiece && clickedPiece.player === 'player') {
-      const moves = getValidMoves(clickedPiece, gameState.pieces)
-      setGameState(prev => ({
-        ...prev,
-        selectedPiece: clickedPiece,
-        validMoves: moves
-      }))
-      return
-    }
+  // Selecionar peça do jogador
+  if (clickedPiece && clickedPiece.player === 'player') {
+    const moves = getValidMoves(clickedPiece, gameState.pieces)
+    setGameState(prev => ({
+      ...prev,
+      selectedPiece: clickedPiece,
+      validMoves: moves
+    }))
+    return
+  }
 
-    // Mover peça selecionada
-    if (gameState.selectedPiece) {
-      const move = gameState.validMoves.find(m => m.to.row === pos.row && m.to.col === pos.col)
-      if (move) {
-        const newPieces = movePiece(gameState.pieces, move)
-        
-        // Verificar se há mais capturas disponíveis
-        const movedPiece = newPieces.find(p => 
-          p.position.row === move.to.row && p.position.col === move.to.col
-        )
-        
-        let hasMoreCaptures = false
-        if (movedPiece && move.capture) {
-          const nextMoves = getValidMoves(movedPiece, newPieces)
-          hasMoreCaptures = nextMoves.some(m => m.capture)
-        }
-        
-        if (hasMoreCaptures && movedPiece) {
-          // Continuar com a mesma peça se houver mais capturas
-          const nextMoves = getValidMoves(movedPiece, newPieces)
+  // Mover peça selecionada
+  if (gameState.selectedPiece) {
+    const move = gameState.validMoves.find(
+      m => m.to.row === pos.row && m.to.col === pos.col
+    )
+
+    if (move) {
+      // Executa movimento
+      let newPieces = movePiece(gameState.pieces, move)
+
+      // Encontra a peça movida
+      const movedPiece = getPieceAt(newPieces, move.to)
+      let hasMoreCaptures = false
+
+      if (movedPiece && move.capture) {
+        // Busca próximos movimentos
+        const nextMoves = getValidMoves(movedPiece, newPieces)
+        const captureMoves = nextMoves.filter(m => m.capture)
+
+        hasMoreCaptures = captureMoves.length > 0
+
+        if (hasMoreCaptures) {
+          // Delay obrigatório de 3 segundos
+          await new Promise(r => setTimeout(r, 3000))
+
+          // Permite escolha do próximo pulo
           setGameState(prev => ({
             ...prev,
             pieces: newPieces,
             selectedPiece: movedPiece,
-            validMoves: nextMoves.filter(m => m.capture)
+            validMoves: captureMoves
           }))
-        } else {
-          // Passar a vez para o computador
-          setGameState(prev => ({
-            ...prev,
-            pieces: newPieces,
-            currentPlayer: 'computer',
-            selectedPiece: null,
-            validMoves: []
-          }))
+          return
         }
       }
+
+      // Se não tem mais capturas — turno termina
+      setGameState(prev => ({
+        ...prev,
+        pieces: newPieces,
+        currentPlayer: 'computer',
+        selectedPiece: null,
+        validMoves: []
+      }))
     }
   }
+}
 
   const restartGame = () => {
     setGameState({
